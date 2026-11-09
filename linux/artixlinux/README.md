@@ -582,6 +582,82 @@ The browser is usually doing a lot of disk writes to its cache, so we can stick 
 ```
 This will set the cache to RAM and with a size limit of 100MB. If you have way too much RAM like I have, you can increase the size to 200MB by setting it to `209715200` or more.
 
+*Update*:
+Turns out this isn't enough, because Chromium browsers write to disk constantly outside of the cache. There is a project called `profile-sync-daemon` that automates moving the whole browser profile to a ramdisk and syncs it back to disk. Out of the box, it doesn't support Brave as well as OpenRC, so we'll need to do some manual work.
+
+Install `profile-sync-daemon`:
+```
+sudo pacman -S profile-sync-daemon
+```
+Run it once to generate the initial config file
+```
+psd
+```
+Add Brave browser configuration to `/usr/share/psd/browsers`
+```
+sudo nano /usr/share/psd/browsers/brave
+```
+```
+DIRArr[0]="$HOME/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser"
+PSNAME="brave"
+```
+The above path is for Brave flatpak. If you installed Brave as a system package, the path will be different, but you can simply look it up.
+
+Add this to psd config at `~/.config/psd/psd.conf`, uncomment the `browsers=()` line and add `brave` between the brackets.
+
+Add an OpenRC service
+```
+sudo nano /etc/user/init.d/psd
+```
+```
+#!/sbin/openrc-run
+
+description="Profile Sync Daemon"
+
+start() {
+    ebegin "Starting profile-sync-daemon"
+    /usr/bin/psd startup
+    eend $?
+}
+
+stop() {
+    ebegin "Stopping profile-sync-daemon"
+    /usr/bin/psd unsync
+    eend $?
+}
+```
+```
+sudo chmod +x /etc/user/init.d/psd
+```
+Start the service
+```
+rc-update -U add psd
+rc-service -U start psd
+```
+Now check if everything is working properly with
+```
+psd parse
+```
+It should say something like this
+```
+Profile-sync-daemon v7.04
+
+ service manager: OpenRC --user
+ service state:   active
+ resync-timer:    n/a
+ sync on sleep:   disabled
+
+Psd will manage the following per /home/hoangbui/.config/psd/psd.conf:
+
+ browser/psname:  brave/brave
+ owner/group id:  hoangbui/1000
+ sync target:     /home/hoangbui/.var/app/com.brave.Browser/config/BraveSoftware/Brave-Browser
+ tmpfs dir:       /run/user/1000/psd/hoangbui-brave
+ profile size:    1.2G
+ recovery dirs:   none
+```
+Since we use OpenRC, the function of auto-sync to disk every hour won't work. We can trigger that manually with `psd reync`. I don't feel the need to setup a timer for this for now.
+
 ### Mount Internal NTFS SATA SSDs for TRIM support
 
 This is a sightly niche use case, but applicable to people who used to have Windows and don't want to migrate all of their data NTFS drives to ext4. 
