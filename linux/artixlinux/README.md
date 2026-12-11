@@ -616,7 +616,7 @@ description="Profile Sync Daemon"
 
 start() {
     ebegin "Starting profile-sync-daemon"
-    /usr/bin/psd startup
+    /usr/bin/psd resync
     eend $?
 }
 
@@ -657,6 +657,13 @@ Psd will manage the following per /home/hoangbui/.config/psd/psd.conf:
  recovery dirs:   none
 ```
 Since we use OpenRC, the function of auto-sync to disk every hour won't work. We can trigger that manually with `psd reync`. I don't feel the need to setup a timer for this for now.
+
+If you are using Brave flatpak, there is one last step to grant Brave permission to access the RAM folder that `psd` uses 
+```
+flatpak override --user \
+  --filesystem=/run/user/1000/psd \
+  com.brave.Browser
+```
 
 ### Mount Internal NTFS SATA SSDs for TRIM support
 
